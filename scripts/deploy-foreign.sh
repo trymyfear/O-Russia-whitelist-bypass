@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# Whitelist Bypass — Foreign Exit Deployment Script
+# Whitelist Bypass — Foreign Exit (Reverse Bridge) Deployment Script
 # Run this script directly on the Foreign VPS (or via SSH as root).
 # ==============================================================================
 
@@ -19,19 +19,19 @@ SERVICE_FILE="/etc/systemd/system/whitelist-bypass-foreign.service"
 
 mkdir -p "$CONFIG_DIR"
 
-echo "=== [2/5] Configuring REALITY & UUID Credentials ==="
-HOP_UUID="${HOP_UUID:-$(python3 -c 'import uuid; print(uuid.uuid4())' 2>/dev/null || uuidgen | tr '[:upper:]' '[:lower:]')}"
-FOREIGN_TARGET="${FOREIGN_TARGET:-www.yahoo.com:443}"
-FOREIGN_SNI="${FOREIGN_SNI:-www.yahoo.com}"
+echo "=== [2/5] Checking Russian Relay Connection Settings ==="
+RUSSIAN_IP="${RUSSIAN_IP:-}"
+RELAY_REALITY_PUBLIC_KEY="${RELAY_REALITY_PUBLIC_KEY:-}"
+RELAY_SHORT_ID="${RELAY_SHORT_ID:-}"
+HOP_UUID="${HOP_UUID:-}"
+RELAY_SNI="${RELAY_SNI:-ya.ru}"
 
-if [[ -z "${FOREIGN_REALITY_PRIVATE_KEY:-}" || -z "${FOREIGN_REALITY_PUBLIC_KEY:-}" ]]; then
-  echo "Generating new Xray REALITY keypair for Foreign host..."
-  keys_output="$("$XRAY_BIN" x25519)"
-  FOREIGN_REALITY_PRIVATE_KEY="$(echo "$keys_output" | grep -i 'PrivateKey:' | awk '{print $2}' || echo "$keys_output" | grep -i 'Private key:' | awk '{print $3}')"
-  FOREIGN_REALITY_PUBLIC_KEY="$(echo "$keys_output" | grep -i 'Password:' | awk '{print $2}' || echo "$keys_output" | grep -i 'Public key:' | awk '{print $3}')"
+if [[ -z "$RUSSIAN_IP" || -z "$RELAY_REALITY_PUBLIC_KEY" || -z "$RELAY_SHORT_ID" || -z "$HOP_UUID" ]]; then
+  echo "Error: The following environment variables are required from Russian Relay:" >&2
+  echo "  RUSSIAN_IP, RELAY_REALITY_PUBLIC_KEY, RELAY_SHORT_ID, HOP_UUID" >&2
+  echo "Run deploy-relay.sh on your Russian Relay first, then copy the output values here." >&2
+  exit 1
 fi
-
-FOREIGN_SHORT_ID="${FOREIGN_SHORT_ID:-$(openssl rand -hex 8)}"
 
 echo "=== [3/5] Generating config.json from template ==="
 TEMPLATE_FILE="$REPO_ROOT/config/templates/foreign.json.tmpl"
@@ -40,11 +40,11 @@ if [[ ! -f "$TEMPLATE_FILE" ]]; then
 fi
 
 sed \
+  -e "s|__RELAY_IP__|$RUSSIAN_IP|g" \
   -e "s|__HOP_UUID__|$HOP_UUID|g" \
-  -e "s|__FOREIGN_TARGET__|$FOREIGN_TARGET|g" \
-  -e "s|__FOREIGN_SNI__|$FOREIGN_SNI|g" \
-  -e "s|__FOREIGN_PRIVATE_KEY__|$FOREIGN_REALITY_PRIVATE_KEY|g" \
-  -e "s|__FOREIGN_SHORT_ID__|$FOREIGN_SHORT_ID|g" \
+  -e "s|__RELAY_SNI__|$RELAY_SNI|g" \
+  -e "s|__RELAY_PUBLIC_KEY__|$RELAY_REALITY_PUBLIC_KEY|g" \
+  -e "s|__RELAY_SHORT_ID__|$RELAY_SHORT_ID|g" \
   "$TEMPLATE_FILE" > "$CONFIG_FILE"
 
 chown -R root:whitelist-bypass "/opt/whitelist-bypass/foreign"
@@ -61,11 +61,4 @@ systemctl restart whitelist-bypass-foreign.service
 systemctl is-active --quiet whitelist-bypass-foreign.service
 
 echo "=== [5/5] Foreign Exit Deployment Complete! ==="
-echo ""
-echo "Save these values to configure your Russian Relay node:"
-echo "------------------------------------------------------------------"
-echo "FOREIGN_REALITY_PUBLIC_KEY=$FOREIGN_REALITY_PUBLIC_KEY"
-echo "FOREIGN_SHORT_ID=$FOREIGN_SHORT_ID"
-echo "HOP_UUID=$HOP_UUID"
-echo "FOREIGN_SNI=$FOREIGN_SNI"
-echo "------------------------------------------------------------------"
+echo "Reverse bridge is connected to Russian Relay ($RUSSIAN_IP)."

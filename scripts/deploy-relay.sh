@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # ==============================================================================
-# Whitelist Bypass — Russian Relay Deployment Script
+# Whitelist Bypass — Russian Relay (Portal) Deployment Script
 # Run this script directly on the Russian Relay VPS (with sudo / as root).
 # ==============================================================================
 
@@ -23,23 +23,11 @@ mkdir -p "$CONFIG_DIR"
 echo "=== [2/6] Configuring Firewall (UFW) ==="
 bash "$SCRIPT_DIR/configure-relay-firewall.sh"
 
-echo "=== [3/6] Checking Foreign VPS Connection Settings ==="
-FOREIGN_IP="${FOREIGN_IP:-}"
-FOREIGN_REALITY_PUBLIC_KEY="${FOREIGN_REALITY_PUBLIC_KEY:-}"
-FOREIGN_SHORT_ID="${FOREIGN_SHORT_ID:-}"
-HOP_UUID="${HOP_UUID:-}"
-FOREIGN_SNI="${FOREIGN_SNI:-www.yahoo.com}"
-
-if [[ -z "$FOREIGN_IP" || -z "$FOREIGN_REALITY_PUBLIC_KEY" || -z "$FOREIGN_SHORT_ID" || -z "$HOP_UUID" ]]; then
-  echo "Error: The following environment variables are required to link with Foreign VPS:" >&2
-  echo "  FOREIGN_IP, FOREIGN_REALITY_PUBLIC_KEY, FOREIGN_SHORT_ID, HOP_UUID" >&2
-  echo "Please set them before running deploy-relay.sh." >&2
-  exit 1
-fi
-
+echo "=== [3/6] Generating Relay Keys & Tokens ==="
 RELAY_TARGET="${RELAY_TARGET:-ya.ru:443}"
 RELAY_SNI="${RELAY_SNI:-ya.ru}"
 CLIENT_PRIMARY_UUID="${CLIENT_PRIMARY_UUID:-$(python3 -c 'import uuid; print(uuid.uuid4())' 2>/dev/null || uuidgen | tr '[:upper:]' '[:lower:]')}"
+HOP_UUID="${HOP_UUID:-$(python3 -c 'import uuid; print(uuid.uuid4())' 2>/dev/null || uuidgen | tr '[:upper:]' '[:lower:]')}"
 
 if [[ -z "${RELAY_REALITY_PRIVATE_KEY:-}" || -z "${RELAY_REALITY_PUBLIC_KEY:-}" ]]; then
   echo "Generating new Xray REALITY keypair for Russian Relay..."
@@ -58,15 +46,11 @@ fi
 
 sed \
   -e "s|__CLIENT_UUID__|$CLIENT_PRIMARY_UUID|g" \
+  -e "s|__HOP_UUID__|$HOP_UUID|g" \
   -e "s|__RELAY_TARGET__|$RELAY_TARGET|g" \
   -e "s|__RELAY_SNI__|$RELAY_SNI|g" \
   -e "s|__RELAY_PRIVATE_KEY__|$RELAY_REALITY_PRIVATE_KEY|g" \
   -e "s|__RELAY_SHORT_ID__|$RELAY_SHORT_ID|g" \
-  -e "s|__FOREIGN_IP__|$FOREIGN_IP|g" \
-  -e "s|__HOP_UUID__|$HOP_UUID|g" \
-  -e "s|__FOREIGN_SNI__|$FOREIGN_SNI|g" \
-  -e "s|__FOREIGN_PUBLIC_KEY__|$FOREIGN_REALITY_PUBLIC_KEY|g" \
-  -e "s|__FOREIGN_SHORT_ID__|$FOREIGN_SHORT_ID|g" \
   "$TEMPLATE_FILE" > "$CONFIG_FILE"
 
 chown -R root:whitelist-bypass "/opt/whitelist-bypass/relay"
@@ -92,12 +76,13 @@ PRIMARY_LINK="vless://${CLIENT_PRIMARY_UUID}@${PUBLIC_IP}:443?encryption=none&fl
 
 echo ""
 echo "=================================================================="
-echo "RELAY CONFIGURATION SUMMARY (save for local scripts):"
+echo "RELAY CREDENTIALS FOR FOREIGN NODE (save for deploy-foreign.sh):"
 echo "------------------------------------------------------------------"
 echo "RUSSIAN_IP=$PUBLIC_IP"
 echo "RELAY_REALITY_PUBLIC_KEY=$RELAY_REALITY_PUBLIC_KEY"
 echo "RELAY_SHORT_ID=$RELAY_SHORT_ID"
 echo "RELAY_SNI=$RELAY_SNI"
+echo "HOP_UUID=$HOP_UUID"
 echo ""
 echo "PRIMARY CLIENT VLESS LINK:"
 echo "$PRIMARY_LINK"

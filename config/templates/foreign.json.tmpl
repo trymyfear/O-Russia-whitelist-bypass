@@ -2,57 +2,72 @@
   "log": {
     "loglevel": "warning"
   },
-  "inbounds": [
-    {
-      "tag": "vless-reality-foreign",
-      "listen": "0.0.0.0",
-      "port": 443,
-      "protocol": "vless",
-      "settings": {
-        "clients": [
-          {
-            "id": "__HOP_UUID__",
-            "flow": "xtls-rprx-vision",
-            "email": "russian-relay"
-          }
-        ],
-        "decryption": "none"
-      },
-      "streamSettings": {
-        "network": "tcp",
-        "security": "reality",
-        "realitySettings": {
-          "show": false,
-          "target": "__FOREIGN_TARGET__",
-          "xver": 0,
-          "serverNames": [
-            "__FOREIGN_SNI__"
-          ],
-          "privateKey": "__FOREIGN_PRIVATE_KEY__",
-          "shortIds": [
-            "__FOREIGN_SHORT_ID__"
-          ]
-        }
-      },
-      "sniffing": {
-        "enabled": true,
-        "destOverride": [
-          "http",
-          "tls",
-          "quic"
-        ],
-        "routeOnly": true
+  "reverse": {
+    "bridges": [
+      {
+        "tag": "bridge",
+        "domain": "reverse.wlb.internal"
       }
-    }
-  ],
+    ]
+  },
+  "inbounds": [],
   "outbounds": [
     {
       "tag": "direct",
       "protocol": "freedom"
     },
     {
+      "tag": "tunnel",
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "__RELAY_IP__",
+            "port": 443,
+            "users": [
+              {
+                "id": "__HOP_UUID__",
+                "encryption": "none",
+                "flow": "xtls-rprx-vision"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "tcp",
+        "security": "reality",
+        "realitySettings": {
+          "serverName": "__RELAY_SNI__",
+          "fingerprint": "chrome",
+          "publicKey": "__RELAY_PUBLIC_KEY__",
+          "shortId": "__RELAY_SHORT_ID__",
+          "spiderX": "/"
+        }
+      }
+    },
+    {
       "tag": "block",
       "protocol": "blackhole"
     }
-  ]
+  ],
+  "routing": {
+    "domainStrategy": "AsIs",
+    "rules": [
+      {
+        "type": "field",
+        "domain": [
+          "reverse.wlb.internal"
+        ],
+        "outboundTag": "tunnel"
+      },
+      {
+        "type": "field",
+        "inboundTag": [
+          "bridge"
+        ],
+        "outboundTag": "direct"
+      }
+    ]
+  }
 }

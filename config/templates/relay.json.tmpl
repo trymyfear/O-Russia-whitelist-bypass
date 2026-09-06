@@ -2,6 +2,14 @@
   "log": {
     "loglevel": "warning"
   },
+  "reverse": {
+    "portals": [
+      {
+        "tag": "portal",
+        "domain": "reverse.wlb.internal"
+      }
+    ]
+  },
   "inbounds": [
     {
       "tag": "mobile-entry",
@@ -14,6 +22,11 @@
             "id": "__CLIENT_UUID__",
             "flow": "xtls-rprx-vision",
             "email": "primary-mobile"
+          },
+          {
+            "id": "__HOP_UUID__",
+            "flow": "xtls-rprx-vision",
+            "email": "foreign-bridge"
           }
         ],
         "decryption": "none"
@@ -43,39 +56,19 @@
         ],
         "routeOnly": true
       }
+    },
+    {
+      "tag": "local-test",
+      "listen": "127.0.0.1",
+      "port": 10808,
+      "protocol": "socks",
+      "settings": {
+        "auth": "noauth",
+        "udp": true
+      }
     }
   ],
   "outbounds": [
-    {
-      "tag": "foreign-exit",
-      "protocol": "vless",
-      "settings": {
-        "vnext": [
-          {
-            "address": "__FOREIGN_IP__",
-            "port": 443,
-            "users": [
-              {
-                "id": "__HOP_UUID__",
-                "encryption": "none",
-                "flow": "xtls-rprx-vision"
-              }
-            ]
-          }
-        ]
-      },
-      "streamSettings": {
-        "network": "tcp",
-        "security": "reality",
-        "realitySettings": {
-          "serverName": "__FOREIGN_SNI__",
-          "fingerprint": "chrome",
-          "password": "__FOREIGN_PUBLIC_KEY__",
-          "shortId": "__FOREIGN_SHORT_ID__",
-          "spiderX": "/"
-        }
-      }
-    },
     {
       "tag": "block",
       "protocol": "blackhole"
@@ -87,9 +80,10 @@
       {
         "type": "field",
         "inboundTag": [
-          "mobile-entry"
+          "mobile-entry",
+          "local-test"
         ],
-        "outboundTag": "foreign-exit"
+        "outboundTag": "portal"
       }
     ]
   }

@@ -70,8 +70,8 @@ if command_name == "add":
         raise SystemExit("UUID already exists")
     clients.append({"id": uuid, "flow": "xtls-rprx-vision", "email": name})
 elif command_name == "remove":
-    if name == "primary-mobile":
-        raise SystemExit("refusing to remove the primary device")
+    if name in ("primary-mobile", "foreign-bridge"):
+        raise SystemExit(f"refusing to remove critical system client: {name}")
     retained = [item for item in clients if item.get("email") != name]
     if len(retained) == len(clients):
         raise SystemExit(f"device not found: {name}")

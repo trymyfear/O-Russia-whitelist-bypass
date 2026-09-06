@@ -15,63 +15,68 @@
 * **Минимальные характеристики**: 1 vCPU, 1 GB RAM, 10 GB Disk.
 * **Сеть**: Статический публичный IPv4.
 
-### Сервер 2: Зарубежный Выход (Exit)
+### Сервер 2: Зарубежный Выход (Exit / Reverse Bridge)
 * **Рекомендуемые провайдеры**: Hetzner, DigitalOcean, Vultr, PQ Hosting, Aeza, Scaleway и др.
-* **Локация**: Нидерланды, Германия, Финляндия, Швеция.
+* **Локация**: Польша, Нидерланды, Германия, Финляндия, Швеция.
 * **Минимальные характеристики**: 1 vCPU, 1 GB RAM.
+* **Сеть**: Статический публичный IPv4. Свободный порт 443 **не требуется** (может параллельно использоваться x-ui, Marzban, веб-серверами).
 
 ---
 
 ## 2. Автоматическое развертывание (Рекомендуется)
 
-### Этап 1: Настройка Зарубежного сервера (Foreign VPS)
-
-1. Подключитесь к зарубежному серверу по SSH:
-   ```bash
-   ssh root@IP_ЗАРУБЕЖНОГО_СЕРВЕРА
-   ```
-2. Склонируйте репозиторий и запустите скрипт:
-   ```bash
-   git clone https://github.com/trymyfear/Russia-whitelist-bypass.git /tmp/wlb
-   cd /tmp/wlb
-   sudo bash scripts/deploy-foreign.sh
-   ```
-3. Сохраните выведенные значения:
-   ```text
-   FOREIGN_REALITY_PUBLIC_KEY=...
-   FOREIGN_SHORT_ID=...
-   HOP_UUID=...
-   FOREIGN_SNI=www.yahoo.com
-   ```
-
----
-
-### Этап 2: Настройка Российского релея (Russian Relay)
+### Этап 1: Настройка Российского релея (Russian Relay / Portal)
 
 1. Подключитесь к российскому серверу по SSH:
    ```bash
    ssh user@IP_РОССИЙСКОГО_СЕРВЕРА
+   ```
+2. Склонируйте репозиторий и запустите деплой:
+   ```bash
+   git clone https://github.com/trymyfear/Russia-whitelist-bypass.git /tmp/wlb
+   cd /tmp/wlb
+   sudo bash scripts/deploy-relay.sh
+   ```
+3. Скрипт установит Xray-core, настроит UFW (только SSH и TCP/443), сгенерирует ключи и напечатает учетные данные для связи и готовую ссылку для клиента:
+   ```text
+   ==================================================================
+   RELAY CREDENTIALS FOR FOREIGN NODE (save for deploy-foreign.sh):
+   ------------------------------------------------------------------
+   RUSSIAN_IP=1.2.3.4
+   RELAY_REALITY_PUBLIC_KEY=...
+   RELAY_SHORT_ID=...
+   RELAY_SNI=ya.ru
+   HOP_UUID=...
+
+   PRIMARY CLIENT VLESS LINK:
+   vless://UUID@IP_РЕЛЕЯ:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=ya.ru&fp=chrome&pbk=...
+   ==================================================================
+   ```
+4. Сохраните выведенные значения переменных.
+
+---
+
+### Этап 2: Настройка Зарубежного сервера (Foreign VPS / Reverse Bridge)
+
+1. Подключитесь к зарубежному серверу по SSH:
+   ```bash
+   ssh root@IP_ЗАРУБЕЖНОГО_СЕРВЕРА
    ```
 2. Склонируйте репозиторий:
    ```bash
    git clone https://github.com/trymyfear/Russia-whitelist-bypass.git /tmp/wlb
    cd /tmp/wlb
    ```
-3. Экспортируйте параметры зарубежного сервера и запустите деплой:
+3. Экспортируйте параметры, полученные на Этапе 1 с российского релея, и запустите установку:
    ```bash
-   export FOREIGN_IP="IP_ЗАРУБЕЖНОГО_СЕРВЕРА"
-   export FOREIGN_REALITY_PUBLIC_KEY="ВАШ_FOREIGN_REALITY_PUBLIC_KEY"
-   export FOREIGN_SHORT_ID="ВАШ_FOREIGN_SHORT_ID"
+   export RUSSIAN_IP="IP_РОССИЙСКОГО_СЕРВЕРА"
+   export RELAY_REALITY_PUBLIC_KEY="ВАШ_RELAY_REALITY_PUBLIC_KEY"
+   export RELAY_SHORT_ID="ВАШ_RELAY_SHORT_ID"
    export HOP_UUID="ВАШ_HOP_UUID"
 
-   sudo -E bash scripts/deploy-relay.sh
+   sudo -E bash scripts/deploy-foreign.sh
    ```
-
-4. Скрипт завершит установку и напечатает готовую VLESS-ссылку:
-   ```text
-   PRIMARY CLIENT VLESS LINK:
-   vless://UUID@IP_РЕЛЕЯ:443?encryption=none&flow=xtls-rprx-vision&security=reality&sni=ya.ru&fp=chrome&pbk=...
-   ```
+4. Служба `whitelist-bypass-foreign.service` запустится и установит постоянный обратный мост к российскому релею.
 
 ---
 
@@ -89,12 +94,16 @@
 
 Оба сервиса должны быть в состоянии `active (running)`.
 
-### Сквозной тест туннеля:
-На российском релее можно выполнить диагностический скрипт:
+### Сквозной тест обратного туннеля:
+На российском релее выполните диагностический скрипт:
 ```bash
 sudo bash /tmp/wlb/scripts/run-direct-foreign-test.sh
 ```
-В выводе должен появиться IP-адрес вашего зарубежного VPS (`DIRECT_FOREIGN_EGRESS=...`).
+Или проверку напрямую через локальный порт socks:
+```bash
+curl -fsS --socks5-hostname 127.0.0.1:10808 https://ifconfig.me
+```
+В выводе появится IP-адрес вашего зарубежного VPS (`DIRECT_FOREIGN_EGRESS=...`), подтверждающий, что трафик успешно туннелируется в Европу и выходит в открытый интернет.
 
 ---
 
